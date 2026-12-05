@@ -1,0 +1,1902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Flapus: Forest Courier</title>
+  <style>
+    :root {
+      --bg-outer: #0e1c17;
+      --bg-outer-glow: #1b362b;
+      --frame-border: #3d5a46;
+      --frame-gold: #e6be6a;
+      --panel-bg: rgba(17, 34, 27, 0.88);
+      --panel-border: rgba(230, 190, 106, 0.48);
+      --text-main: #f7f1e1;
+      --text-muted: #c9d6c5;
+      --accent-gold: #f0c96e;
+      --accent-gold-strong: #d8a23c;
+      --accent-emerald: #3a7d56;
+      --accent-emerald-hover: #479668;
+      --shadow-deep: 0 20px 50px rgba(4, 11, 8, 0.65);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 25%, var(--bg-outer-glow) 0%, var(--bg-outer) 72%);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+        max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+    }
+
+    .game-shell {
+      position: relative;
+      height: min(94dvh, 780px);
+      width: min(96vw, calc(min(94dvh, 780px) * 420 / 680));
+      aspect-ratio: 420 / 680;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #1b342a;
+      border: 2px solid var(--frame-border);
+      box-shadow:
+        var(--shadow-deep),
+        0 0 0 1px rgba(230, 190, 106, 0.16) inset;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      touch-action: none;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    /* Top HUD */
+    .hud {
+      position: absolute;
+      inset: 12px 12px auto 12px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(15, 31, 24, 0.72);
+      border: 1px solid rgba(230, 190, 106, 0.34);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text-main);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    }
+
+    .hud-pill .label {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .hud-pill .value {
+      color: var(--accent-gold);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .live-score {
+      position: absolute;
+      top: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      pointer-events: none;
+      z-index: 5;
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      font-size: clamp(2.2rem, 6vw, 3rem);
+      font-weight: 700;
+      color: #fff9e8;
+      text-shadow:
+        0 3px 0 rgba(20, 38, 28, 0.88),
+        0 6px 18px rgba(10, 22, 16, 0.55);
+      font-variant-numeric: tabular-nums;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.14s ease;
+    }
+
+    .live-score.visible {
+      opacity: 1;
+    }
+
+    .live-score.pop {
+      transform: translateX(-50%) scale(1.16);
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 36px;
+      height: 36px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(230, 190, 106, 0.38);
+      background: rgba(15, 31, 24, 0.78);
+      color: var(--text-main);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(27, 56, 43, 0.92);
+      border-color: var(--accent-gold);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.96);
+    }
+
+    .icon-btn:focus-visible,
+    .primary-btn:focus-visible {
+      outline: 2px solid var(--accent-gold);
+      outline-offset: 2px;
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn svg[hidden] {
+      display: none;
+    }
+
+    /* Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 6;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.22s ease, visibility 0.22s ease;
+    }
+
+    .overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    .card {
+      pointer-events: auto;
+      width: min(88%, 330px);
+      padding: 24px 22px 20px;
+      border-radius: 18px;
+      background: var(--panel-bg);
+      border: 1.5px solid var(--panel-border);
+      box-shadow:
+        0 18px 40px rgba(6, 15, 11, 0.6),
+        0 0 0 1px rgba(255, 244, 214, 0.08) inset;
+      text-align: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .title-overlay {
+      justify-content: space-between;
+      padding-top: 66px;
+      padding-bottom: 34px;
+    }
+
+    .title-banner {
+      pointer-events: none;
+      text-align: center;
+      padding: 8px 14px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(17, 34, 27, 0.72);
+      border: 1px solid rgba(230, 190, 106, 0.45);
+      color: var(--accent-gold);
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      font-size: clamp(2.35rem, 8vw, 3.1rem);
+      line-height: 1.02;
+      letter-spacing: 0.02em;
+      color: #fff8e3;
+      text-shadow:
+        0 3px 0 rgba(21, 44, 32, 0.92),
+        0 10px 24px rgba(8, 19, 14, 0.65);
+    }
+
+    .subtitle {
+      margin: 8px auto 0;
+      max-width: 26ch;
+      font-size: 0.92rem;
+      line-height: 1.4;
+      color: #fff9eb;
+      text-shadow:
+        0 1px 2px rgba(8, 19, 14, 0.96),
+        0 2px 10px rgba(8, 19, 14, 0.92);
+    }
+
+    .title-card {
+      padding: 18px 20px;
+    }
+
+    .card h2 {
+      margin: 0 0 4px;
+      font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+      font-size: 1.65rem;
+      color: #fff7e0;
+      letter-spacing: 0.01em;
+    }
+
+    .rank-line {
+      margin: 0 0 16px;
+      font-size: 0.86rem;
+      color: var(--accent-gold);
+      font-weight: 600;
+    }
+
+    .score-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .score-box {
+      padding: 11px 10px;
+      border-radius: 12px;
+      background: rgba(9, 21, 16, 0.65);
+      border: 1px solid rgba(230, 190, 106, 0.22);
+    }
+
+    .score-box .k {
+      display: block;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .score-box .v {
+      display: block;
+      font-family: Georgia, "Palatino Linotype", serif;
+      font-size: 1.75rem;
+      font-weight: 700;
+      color: var(--text-main);
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+
+    .score-box.highlight .v {
+      color: var(--accent-gold);
+    }
+
+    .new-best-badge {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(240, 201, 110, 0.2);
+      border: 1px solid rgba(240, 201, 110, 0.55);
+      color: var(--accent-gold);
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .new-best-badge[hidden] {
+      display: none;
+    }
+
+    .primary-btn {
+      width: 100%;
+      padding: 12px 18px;
+      border: 1px solid rgba(255, 232, 166, 0.55);
+      border-radius: 12px;
+      background: linear-gradient(180deg, var(--accent-emerald-hover) 0%, var(--accent-emerald) 100%);
+      color: #fffdf5;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow:
+        0 6px 16px rgba(6, 18, 12, 0.45),
+        0 1px 0 rgba(255, 255, 255, 0.2) inset;
+      transition: transform 0.1s ease, filter 0.15s ease;
+    }
+
+    .primary-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .primary-btn:active {
+      transform: translateY(1px) scale(0.99);
+    }
+
+    .controls-hint {
+      margin: 11px 0 0;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: var(--text-muted);
+    }
+
+    .controls-hint kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(230, 190, 106, 0.35);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 480px) {
+      .game-shell {
+        width: 100%;
+        height: auto;
+        max-height: 96dvh;
+        max-width: calc(96dvh * 420 / 680);
+        border-radius: 14px;
+      }
+
+      .title-overlay {
+        padding-top: 56px;
+        padding-bottom: 22px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .overlay,
+      .live-score,
+      .icon-btn,
+      .primary-btn {
+        transition: none;
+      }
+
+      .live-score.pop {
+        transform: translateX(-50%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="game-shell" aria-label="Flapus: Forest Courier game">
+    <canvas id="gameCanvas" width="420" height="680" aria-label="Enchanted forest ruins flight canvas"></canvas>
+
+    <div class="hud">
+      <div class="hud-group">
+        <div class="hud-pill" aria-label="Current score">
+          <span class="label">Score</span>
+          <span class="value" id="hudScore">0</span>
+        </div>
+        <div class="hud-pill" aria-label="Best score">
+          <span class="label">Best</span>
+          <span class="value" id="hudBest">0</span>
+        </div>
+      </div>
+      <div class="hud-group">
+        <button
+          type="button"
+          class="icon-btn"
+          id="muteBtn"
+          aria-pressed="false"
+          aria-label="Toggle sound effects"
+          title="Toggle sound (M)"
+        >
+          <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg id="iconSoundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="muteLabel">Sound</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="live-score" id="liveScore" aria-hidden="true">0</div>
+
+    <!-- Title Screen Overlay -->
+    <section class="overlay title-overlay active" id="titleOverlay" aria-label="Title screen">
+      <div class="title-banner">
+        <span class="eyebrow">Forest Courier</span>
+        <h1>Flapus</h1>
+        <p class="subtitle">Carry the woodland post past mossy ruin arches.</p>
+      </div>
+      <div class="card title-card">
+        <button type="button" class="primary-btn" id="startBtn">Begin Delivery</button>
+        <p class="controls-hint">
+          Click, tap, or press <kbd>Space</kbd> to flap upward.
+        </p>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section class="overlay" id="gameOverOverlay" aria-label="Run summary" aria-hidden="true">
+      <div class="card">
+        <h2>Delivery Grounded</h2>
+        <p class="rank-line" id="rankText">Apprentice Glider</p>
+        <div class="score-grid">
+          <div class="score-box">
+            <span class="k">Arches</span>
+            <span class="v" id="finalScore">0</span>
+          </div>
+          <div class="score-box highlight">
+            <span class="k">Best</span>
+            <span class="v" id="finalBest">0</span>
+            <span class="new-best-badge" id="newBestBadge" hidden>New Best</span>
+          </div>
+        </div>
+        <button type="button" class="primary-btn" id="restartBtn">Fly Again</button>
+        <p class="controls-hint">
+          Tap or press <kbd>Space</kbd> to launch a new run.
+        </p>
+      </div>
+    </section>
+
+    <div class="sr-only" id="statusAnnouncer" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ------------------------------------------------------------------ */
+      /* Configuration                                                      */
+      /* ------------------------------------------------------------------ */
+      const CONFIG = {
+        width: 420,
+        height: 680,
+        groundHeight: 84,
+        courierX: 118,
+        courierRadius: 12.5,
+        gravity: 1120,
+        flapVelocity: -355,
+        maxFallSpeed: 500,
+        pillarWidth: 68,
+        pillarCapOverhang: 6,
+        pillarCapHeight: 24,
+        pillarGap: 156,
+        pillarSpacing: 232,
+        pillarSpeed: 152,
+        pillarMinMargin: 66,
+        pillarMaxStep: 170,
+        firstPillarLead: 150,
+        restartLockoutMs: 380,
+        storageBestKey: "flapus_forest_courier_best_v1",
+        storageMuteKey: "flapus_forest_courier_muted_v1"
+      };
+
+      /* ------------------------------------------------------------------ */
+      /* DOM References                                                     */
+      /* ------------------------------------------------------------------ */
+      const canvas = document.getElementById("gameCanvas");
+      const ctx = canvas.getContext("2d");
+      const hudScoreEl = document.getElementById("hudScore");
+      const hudBestEl = document.getElementById("hudBest");
+      const liveScoreEl = document.getElementById("liveScore");
+      const titleOverlay = document.getElementById("titleOverlay");
+      const gameOverOverlay = document.getElementById("gameOverOverlay");
+      const startBtn = document.getElementById("startBtn");
+      const restartBtn = document.getElementById("restartBtn");
+      const finalScoreEl = document.getElementById("finalScore");
+      const finalBestEl = document.getElementById("finalBest");
+      const newBestBadge = document.getElementById("newBestBadge");
+      const rankTextEl = document.getElementById("rankText");
+      const muteBtn = document.getElementById("muteBtn");
+      const muteLabel = document.getElementById("muteLabel");
+      const iconSoundOn = document.getElementById("iconSoundOn");
+      const iconSoundOff = document.getElementById("iconSoundOff");
+      const statusAnnouncer = document.getElementById("statusAnnouncer");
+
+      /* ------------------------------------------------------------------ */
+      /* Persistence Helpers (safe when localStorage is unavailable)        */
+      /* ------------------------------------------------------------------ */
+      function safeReadStorage(key) {
+        try {
+          return window.localStorage ? window.localStorage.getItem(key) : null;
+        } catch (_err) {
+          return null;
+        }
+      }
+
+      function safeWriteStorage(key, value) {
+        try {
+          if (window.localStorage) {
+            window.localStorage.setItem(key, String(value));
+          }
+        } catch (_err) {
+          // Ignore unavailable or blocked storage so play continues uninterrupted.
+        }
+      }
+
+      function loadBestScore() {
+        const raw = safeReadStorage(CONFIG.storageBestKey);
+        const parsed = Number.parseInt(raw, 10);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+      }
+
+      function saveBestScore(score) {
+        safeWriteStorage(CONFIG.storageBestKey, score);
+      }
+
+      function loadMutedPreference() {
+        return safeReadStorage(CONFIG.storageMuteKey) === "1";
+      }
+
+      function saveMutedPreference(muted) {
+        safeWriteStorage(CONFIG.storageMuteKey, muted ? "1" : "0");
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Reduced Motion Preference                                          */
+      /* ------------------------------------------------------------------ */
+      const motionQuery = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+      let reducedMotion = motionQuery ? motionQuery.matches : false;
+
+      if (motionQuery && typeof motionQuery.addEventListener === "function") {
+        motionQuery.addEventListener("change", function (event) {
+          reducedMotion = event.matches;
+        });
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Original Synthesized Web Audio Engine                              */
+      /* ------------------------------------------------------------------ */
+      function createAudioEngine(initialMuted) {
+        let audioCtx = null;
+        let muted = Boolean(initialMuted);
+
+        function ensureContext() {
+          if (muted) return null;
+          if (!audioCtx) {
+            const AudioCtor = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtor) return null;
+            try {
+              audioCtx = new AudioCtor();
+            } catch (_err) {
+              return null;
+            }
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        }
+
+        function playFlap() {
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+
+          // Gentle feathered lift tone
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(250, now);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 0.085);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.075, now + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.12);
+
+          // Subtle airy wing rustle
+          const bufferSize = Math.floor(ac.sampleRate * 0.06);
+          const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
+          const data = buffer.getChannelData(0);
+          for (let i = 0; i < bufferSize; i++) {
+            data[i] = (Math.random() * 2 - 1) * (1 - i / bufferSize);
+          }
+          const noise = ac.createBufferSource();
+          noise.buffer = buffer;
+          const filter = ac.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.frequency.setValueAtTime(1100, now);
+          filter.Q.setValueAtTime(1.4, now);
+          const nGain = ac.createGain();
+          nGain.gain.setValueAtTime(0.032, now);
+          nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(ac.destination);
+          noise.start(now);
+        }
+
+        function playScore() {
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+          const notes = [587.33, 880.0]; // Soft D5 -> A5 wooden chime
+
+          notes.forEach(function (freq, idx) {
+            const start = now + idx * 0.065;
+            const osc = ac.createOscillator();
+            const gain = ac.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, start);
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.linearRampToValueAtTime(0.065, start + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+            osc.connect(gain);
+            gain.connect(ac.destination);
+            osc.start(start);
+            osc.stop(start + 0.24);
+          });
+        }
+
+        function playHit() {
+          const ac = ensureContext();
+          if (!ac) return;
+          const now = ac.currentTime;
+
+          // Muted mossy stone bump
+          const osc = ac.createOscillator();
+          const gain = ac.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(155, now);
+          osc.frequency.exponentialRampToValueAtTime(54, now + 0.19);
+          gain.gain.setValueAtTime(0.11, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+          osc.connect(gain);
+          gain.connect(ac.destination);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        }
+
+        function setMuted(nextMuted) {
+          muted = Boolean(nextMuted);
+          saveMutedPreference(muted);
+          updateMuteUI(muted);
+        }
+
+        function isMuted() {
+          return muted;
+        }
+
+        return {
+          unlock: ensureContext,
+          playFlap: playFlap,
+          playScore: playScore,
+          playHit: playHit,
+          setMuted: setMuted,
+          isMuted: isMuted
+        };
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Game State & Initialization                                        */
+      /* ------------------------------------------------------------------ */
+      function createAmbientElements() {
+        const fireflies = [];
+        for (let i = 0; i < 16; i++) {
+          fireflies.push({
+            x: Math.random() * CONFIG.width,
+            y: 55 + Math.random() * (CONFIG.height - CONFIG.groundHeight - 105),
+            radius: 1.4 + Math.random() * 1.8,
+            phase: Math.random() * Math.PI * 2,
+            speedX: -8 - Math.random() * 12,
+            driftY: 6 + Math.random() * 10
+          });
+        }
+
+        const leaves = [];
+        for (let i = 0; i < 8; i++) {
+          leaves.push({
+            x: Math.random() * CONFIG.width,
+            y: Math.random() * (CONFIG.height - CONFIG.groundHeight),
+            size: 4 + Math.random() * 3.5,
+            speedX: -18 - Math.random() * 18,
+            speedY: 12 + Math.random() * 14,
+            angle: Math.random() * Math.PI * 2,
+            spin: (Math.random() - 0.5) * 2.2,
+            hue: i % 2 === 0 ? "#d9a94e" : "#8db86c"
+          });
+        }
+
+        return { fireflies: fireflies, leaves: leaves };
+      }
+
+      const ambient = createAmbientElements();
+      const audio = createAudioEngine(loadMutedPreference());
+
+      const state = {
+        mode: "title", // "title" | "playing" | "gameover"
+        score: 0,
+        bestScore: loadBestScore(),
+        isNewBest: false,
+        elapsed: 0,
+        scrollDistance: 0,
+        groundOffset: 0,
+        shakeTimer: 0,
+        flashAlpha: 0,
+        gameOverTimestamp: 0,
+        lastGapY: (CONFIG.height - CONFIG.groundHeight) * 0.48,
+        courier: {
+          x: CONFIG.courierX,
+          y: (CONFIG.height - CONFIG.groundHeight) * 0.45,
+          vy: 0,
+          angle: 0,
+          wingPhase: 0,
+          flapBoost: 0
+        },
+        pillars: [],
+        particles: []
+      };
+
+      /* ------------------------------------------------------------------ */
+      /* Canvas Scaling                                                     */
+      /* ------------------------------------------------------------------ */
+      function resizeCanvas() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(CONFIG.width * dpr);
+        canvas.height = Math.round(CONFIG.height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* UI Helpers                                                         */
+      /* ------------------------------------------------------------------ */
+      function updateMuteUI(muted) {
+        muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+        iconSoundOn.style.display = muted ? "none" : "block";
+        iconSoundOff.style.display = muted ? "block" : "none";
+        if (muted) {
+          iconSoundOn.setAttribute("hidden", "");
+          iconSoundOff.removeAttribute("hidden");
+        } else {
+          iconSoundOn.removeAttribute("hidden");
+          iconSoundOff.setAttribute("hidden", "");
+        }
+        muteLabel.textContent = muted ? "Muted" : "Sound";
+      }
+
+      function getCourierRank(score) {
+        if (score >= 30) return "Starlit Archivist";
+        if (score >= 18) return "Golden Quill Courier";
+        if (score >= 10) return "Canopy Wayfarer";
+        if (score >= 5) return "Mossglade Runner";
+        return "Apprentice Glider";
+      }
+
+      function announce(message) {
+        statusAnnouncer.textContent = message;
+      }
+
+      function syncOverlays() {
+        hudScoreEl.textContent = String(state.score);
+        hudBestEl.textContent = String(state.bestScore);
+        liveScoreEl.textContent = String(state.score);
+
+        const isTitle = state.mode === "title";
+        const isPlaying = state.mode === "playing";
+        const isOver = state.mode === "gameover";
+
+        titleOverlay.classList.toggle("active", isTitle);
+        titleOverlay.setAttribute("aria-hidden", isTitle ? "false" : "true");
+
+        gameOverOverlay.classList.toggle("active", isOver);
+        gameOverOverlay.setAttribute("aria-hidden", isOver ? "false" : "true");
+
+        liveScoreEl.classList.toggle("visible", isPlaying);
+
+        if (isOver) {
+          finalScoreEl.textContent = String(state.score);
+          finalBestEl.textContent = String(state.bestScore);
+          newBestBadge.hidden = !state.isNewBest;
+          rankTextEl.textContent = getCourierRank(state.score);
+        }
+      }
+
+      function pulseLiveScore() {
+        if (reducedMotion) return;
+        liveScoreEl.classList.remove("pop");
+        void liveScoreEl.offsetWidth;
+        liveScoreEl.classList.add("pop");
+        window.setTimeout(function () {
+          liveScoreEl.classList.remove("pop");
+        }, 140);
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Obstacle Generation                                                */
+      /* ------------------------------------------------------------------ */
+      function createPillarPair(xPosition) {
+        const playHeight = CONFIG.height - CONFIG.groundHeight;
+        const halfGap = CONFIG.pillarGap / 2;
+        const minCenter = CONFIG.pillarMinMargin + halfGap;
+        const maxCenter = playHeight - CONFIG.pillarMinMargin - halfGap;
+
+        const low = Math.max(minCenter, state.lastGapY - CONFIG.pillarMaxStep);
+        const high = Math.min(maxCenter, state.lastGapY + CONFIG.pillarMaxStep);
+        const gapCenterY = low + Math.random() * (high - low);
+        state.lastGapY = gapCenterY;
+
+        return {
+          x: xPosition,
+          width: CONFIG.pillarWidth,
+          gapCenterY: gapCenterY,
+          gapHeight: CONFIG.pillarGap,
+          scored: false,
+          seed: Math.floor(Math.random() * 10000),
+          vineLengthTop: 14 + Math.random() * 20,
+          vineLengthBottom: 12 + Math.random() * 18,
+          hasGoldInlay: Math.random() > 0.35
+        };
+      }
+
+      function updatePillars(dt) {
+        const moveX = CONFIG.pillarSpeed * dt;
+        for (let i = state.pillars.length - 1; i >= 0; i--) {
+          const pillar = state.pillars[i];
+          pillar.x -= moveX;
+
+          // Award exactly one point once courier clears the pillar midpoint
+          if (!pillar.scored && pillar.x + pillar.width * 0.5 < state.courier.x) {
+            pillar.scored = true;
+            state.score += 1;
+            hudScoreEl.textContent = String(state.score);
+            liveScoreEl.textContent = String(state.score);
+            pulseLiveScore();
+            audio.playScore();
+            spawnScoreSparkles(state.courier.x + 8, state.courier.y - 6);
+
+            if (state.score > state.bestScore) {
+              state.bestScore = state.score;
+              state.isNewBest = true;
+              hudBestEl.textContent = String(state.bestScore);
+              saveBestScore(state.bestScore);
+            }
+          }
+
+          if (pillar.x + pillar.width + CONFIG.pillarCapOverhang < -20) {
+            state.pillars.splice(i, 1);
+          }
+        }
+
+        // Maintain a steady stream of pillars
+        const rightmost = state.pillars.length
+          ? state.pillars[state.pillars.length - 1].x
+          : CONFIG.width + CONFIG.firstPillarLead - CONFIG.pillarSpacing;
+
+        if (rightmost <= CONFIG.width + 60) {
+          state.pillars.push(createPillarPair(rightmost + CONFIG.pillarSpacing));
+        }
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Particles & Ambient Drift                                          */
+      /* ------------------------------------------------------------------ */
+      function spawnFlapPuff(x, y) {
+        if (reducedMotion) return;
+        const count = 5;
+        for (let i = 0; i < count; i++) {
+          state.particles.push({
+            x: x - 8 + (Math.random() - 0.5) * 8,
+            y: y + 4 + (Math.random() - 0.5) * 6,
+            vx: -40 - Math.random() * 45,
+            vy: 20 + (Math.random() - 0.5) * 45,
+            life: 0.32 + Math.random() * 0.16,
+            maxLife: 0.48,
+            size: 2.2 + Math.random() * 2.4,
+            color: i % 2 === 0 ? "#f7e3a1" : "#d8ecd0"
+          });
+        }
+      }
+
+      function spawnScoreSparkles(x, y) {
+        if (reducedMotion) return;
+        for (let i = 0; i < 8; i++) {
+          const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.4;
+          const speed = 45 + Math.random() * 55;
+          state.particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 18,
+            life: 0.42 + Math.random() * 0.18,
+            maxLife: 0.6,
+            size: 2.4 + Math.random() * 2,
+            color: i % 2 === 0 ? "#ffe388" : "#fff9dc"
+          });
+        }
+      }
+
+      function spawnHitDust(x, y) {
+        if (reducedMotion) return;
+        for (let i = 0; i < 12; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 40 + Math.random() * 110;
+          state.particles.push({
+            x: x,
+            y: y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 30,
+            life: 0.35 + Math.random() * 0.25,
+            maxLife: 0.6,
+            size: 2.5 + Math.random() * 3.5,
+            color: i % 3 === 0 ? "#91b578" : "#d7c9a8"
+          });
+        }
+      }
+
+      function updateParticles(dt) {
+        for (let i = state.particles.length - 1; i >= 0; i--) {
+          const p = state.particles[i];
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.vy += 120 * dt;
+          p.life -= dt;
+          if (p.life <= 0) {
+            state.particles.splice(i, 1);
+          }
+        }
+      }
+
+      function updateAmbient(dt) {
+        if (reducedMotion) return;
+        const playHeight = CONFIG.height - CONFIG.groundHeight;
+
+        for (let i = 0; i < ambient.fireflies.length; i++) {
+          const f = ambient.fireflies[i];
+          f.phase += dt * 2.2;
+          f.x += f.speedX * dt;
+          f.y += Math.sin(f.phase) * f.driftY * dt;
+          if (f.x < -10) {
+            f.x = CONFIG.width + 10;
+            f.y = 55 + Math.random() * (playHeight - 105);
+          }
+        }
+
+        for (let i = 0; i < ambient.leaves.length; i++) {
+          const leaf = ambient.leaves[i];
+          leaf.x += leaf.speedX * dt;
+          leaf.y += leaf.speedY * dt;
+          leaf.angle += leaf.spin * dt;
+          if (leaf.x < -16 || leaf.y > playHeight + 10) {
+            leaf.x = CONFIG.width + Math.random() * 60;
+            leaf.y = -12 - Math.random() * 40;
+          }
+        }
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Physics & State Transitions                                        */
+      /* ------------------------------------------------------------------ */
+      function resetRun() {
+        const playHeight = CONFIG.height - CONFIG.groundHeight;
+        state.score = 0;
+        state.isNewBest = false;
+        state.pillars = [];
+        state.particles = [];
+        state.lastGapY = playHeight * 0.48;
+        state.courier.x = CONFIG.courierX;
+        state.courier.y = playHeight * 0.44;
+        state.courier.vy = 0;
+        state.courier.angle = 0;
+        state.courier.flapBoost = 0;
+        state.shakeTimer = 0;
+        state.flashAlpha = 0;
+      }
+
+      function applyFlap() {
+        state.courier.vy = CONFIG.flapVelocity;
+        state.courier.flapBoost = 1;
+        audio.playFlap();
+        spawnFlapPuff(state.courier.x, state.courier.y);
+      }
+
+      function startGame(withInitialFlap) {
+        audio.unlock();
+        resetRun();
+        state.mode = "playing";
+        state.pillars.push(createPillarPair(CONFIG.width + CONFIG.firstPillarLead));
+        syncOverlays();
+        announce("Flight started. Navigate through the mossy stone arches.");
+        if (withInitialFlap) {
+          applyFlap();
+        }
+      }
+
+      function endGame() {
+        if (state.mode === "gameover") return;
+        state.mode = "gameover";
+        state.gameOverTimestamp = performance.now();
+        if (!reducedMotion) {
+          state.shakeTimer = 0.24;
+          state.flashAlpha = 0.45;
+        }
+        audio.playHit();
+        spawnHitDust(state.courier.x, state.courier.y);
+
+        if (state.score > state.bestScore) {
+          state.bestScore = state.score;
+          state.isNewBest = true;
+          saveBestScore(state.bestScore);
+        }
+
+        syncOverlays();
+        announce(
+          "Delivery grounded. Score " +
+            state.score +
+            ". Best score " +
+            state.bestScore +
+            "."
+        );
+      }
+
+      function updateCourier(dt) {
+        const c = state.courier;
+        c.flapBoost = Math.max(0, c.flapBoost - dt * 4.5);
+
+        if (state.mode === "title") {
+          const playHeight = CONFIG.height - CONFIG.groundHeight;
+          const bob = reducedMotion ? 0 : Math.sin(state.elapsed * 3.1) * 7;
+          c.y = playHeight * 0.45 + bob;
+          c.angle = reducedMotion ? 0 : Math.sin(state.elapsed * 3.1 - 0.5) * 0.08;
+          c.wingPhase += dt * (reducedMotion ? 3 : 8.5);
+          return;
+        }
+
+        if (state.mode === "playing") {
+          c.vy = Math.min(CONFIG.maxFallSpeed, c.vy + CONFIG.gravity * dt);
+          c.y += c.vy * dt;
+
+          // Keep the courier inside the sky canopy without unfair off-screen death
+          const ceilingY = CONFIG.courierRadius + 4;
+          if (c.y < ceilingY) {
+            c.y = ceilingY;
+            if (c.vy < 0) c.vy = 0;
+          }
+
+          const targetAngle = Math.max(-0.46, Math.min(1.05, c.vy / 430));
+          c.angle += (targetAngle - c.angle) * Math.min(1, dt * 11);
+          c.wingPhase += dt * (9 + c.flapBoost * 14);
+          return;
+        }
+
+        // Game over: settle gently onto the mossy path
+        const floorY = CONFIG.height - CONFIG.groundHeight - CONFIG.courierRadius;
+        if (c.y < floorY) {
+          c.vy = Math.min(CONFIG.maxFallSpeed, c.vy + CONFIG.gravity * dt);
+          c.y = Math.min(floorY, c.y + c.vy * dt);
+          c.angle = Math.min(1.15, c.angle + dt * 3.5);
+        }
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Collision Detection                                                */
+      /* ------------------------------------------------------------------ */
+      function circleIntersectsRect(cx, cy, r, rx, ry, rw, rh) {
+        const closestX = Math.max(rx, Math.min(cx, rx + rw));
+        const closestY = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - closestX;
+        const dy = cy - closestY;
+        return dx * dx + dy * dy < r * r;
+      }
+
+      function checkCollisions() {
+        const c = state.courier;
+        const r = CONFIG.courierRadius;
+        const groundY = CONFIG.height - CONFIG.groundHeight;
+
+        if (c.y + r >= groundY) {
+          c.y = groundY - r;
+          return true;
+        }
+
+        const capOverhang = CONFIG.pillarCapOverhang - 2;
+        const capH = CONFIG.pillarCapHeight;
+
+        for (let i = 0; i < state.pillars.length; i++) {
+          const p = state.pillars[i];
+          const topBottomY = p.gapCenterY - p.gapHeight * 0.5;
+          const bottomTopY = p.gapCenterY + p.gapHeight * 0.5;
+
+          // Skip pillars far away horizontally
+          if (c.x + r < p.x - capOverhang || c.x - r > p.x + p.width + capOverhang) {
+            continue;
+          }
+
+          // Top shaft + cap
+          if (
+            circleIntersectsRect(c.x, c.y, r, p.x + 2, -60, p.width - 4, topBottomY + 60) ||
+            circleIntersectsRect(
+              c.x,
+              c.y,
+              r,
+              p.x - capOverhang,
+              topBottomY - capH,
+              p.width + capOverhang * 2,
+              capH
+            )
+          ) {
+            return true;
+          }
+
+          // Bottom shaft + cap
+          if (
+            circleIntersectsRect(c.x, c.y, r, p.x + 2, bottomTopY, p.width - 4, groundY - bottomTopY) ||
+            circleIntersectsRect(
+              c.x,
+              c.y,
+              r,
+              p.x - capOverhang,
+              bottomTopY,
+              p.width + capOverhang * 2,
+              capH
+            )
+          ) {
+            return true;
+          }
+        }
+
+        return false;
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Drawing Functions                                                  */
+      /* ------------------------------------------------------------------ */
+      function drawSky() {
+        const playHeight = CONFIG.height - CONFIG.groundHeight;
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, playHeight);
+        skyGrad.addColorStop(0, "#1d3d37");
+        skyGrad.addColorStop(0.32, "#396152");
+        skyGrad.addColorStop(0.68, "#a8986b");
+        skyGrad.addColorStop(1, "#e7c989");
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, CONFIG.width, playHeight);
+
+        // Warm sun halo behind the misty forest canopy
+        const sunX = CONFIG.width * 0.80;
+        const sunY = playHeight * 0.42;
+        const halo = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 145);
+        halo.addColorStop(0, "rgba(255, 241, 196, 0.72)");
+        halo.addColorStop(0.35, "rgba(248, 212, 134, 0.30)");
+        halo.addColorStop(1, "rgba(248, 212, 134, 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(sunX - 150, sunY - 150, 300, 300);
+
+        // Soft storybook sun disc
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 30, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 245, 214, 0.78)";
+        ctx.fill();
+
+        // Diagonal golden sunbeams filtering through canopy
+        ctx.save();
+        ctx.fillStyle = "rgba(255, 238, 184, 0.065)";
+        const beams = [
+          [55, 0, 125, 0, 20, playHeight, -55, playHeight],
+          [190, 0, 265, 0, 150, playHeight, 75, playHeight],
+          [320, 0, 390, 0, 290, playHeight, 220, playHeight]
+        ];
+        for (let i = 0; i < beams.length; i++) {
+          const b = beams[i];
+          ctx.beginPath();
+          ctx.moveTo(b[0], b[1]);
+          ctx.lineTo(b[2], b[3]);
+          ctx.lineTo(b[4], b[5]);
+          ctx.lineTo(b[6], b[7]);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function drawParallaxForest() {
+        const playHeight = CONFIG.height - CONFIG.groundHeight;
+        const d = state.scrollDistance;
+
+        // Layer 1: Distant misty hills & ancient broken arches
+        const farOffset = (d * 0.12) % 260;
+        ctx.fillStyle = "#2c4f44";
+        ctx.beginPath();
+        ctx.moveTo(0, playHeight);
+        for (let x = -260; x <= CONFIG.width + 260; x += 130) {
+          const px = x - farOffset;
+          ctx.quadraticCurveTo(px + 65, playHeight - 168, px + 130, playHeight - 118);
+        }
+        ctx.lineTo(CONFIG.width, playHeight);
+        ctx.closePath();
+        ctx.fill();
+
+        // Distant silhouette ruin arches tucked into the mist
+        ctx.fillStyle = "rgba(38, 69, 59, 0.78)";
+        for (let x = -260; x <= CONFIG.width + 260; x += 260) {
+          const rx = x - farOffset + 72;
+          const ry = playHeight - 178;
+          ctx.fillRect(rx, ry, 14, 72);
+          ctx.fillRect(rx + 40, ry + 8, 14, 64);
+          ctx.beginPath();
+          ctx.arc(rx + 27, ry + 10, 20, Math.PI, 0);
+          ctx.lineWidth = 8;
+          ctx.strokeStyle = "rgba(38, 69, 59, 0.78)";
+          ctx.stroke();
+        }
+
+        // Layer 2: Mid-ground deep pine/woodland silhouettes
+        const midOffset = (d * 0.26) % 180;
+        ctx.fillStyle = "#1f3e33";
+        for (let x = -180; x <= CONFIG.width + 180; x += 90) {
+          const tx = x - midOffset;
+          // Tall trunk
+          ctx.fillRect(tx + 34, playHeight - 175, 11, 175);
+          // Layered woodland boughs
+          ctx.beginPath();
+          ctx.arc(tx + 39, playHeight - 176, 36, 0, Math.PI * 2);
+          ctx.arc(tx + 16, playHeight - 154, 26, 0, Math.PI * 2);
+          ctx.arc(tx + 64, playHeight - 158, 28, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Soft valley mist band between mid and near forest
+        const mistGrad = ctx.createLinearGradient(0, playHeight - 125, 0, playHeight);
+        mistGrad.addColorStop(0, "rgba(232, 211, 159, 0)");
+        mistGrad.addColorStop(1, "rgba(232, 211, 159, 0.22)");
+        ctx.fillStyle = mistGrad;
+        ctx.fillRect(0, playHeight - 125, CONFIG.width, 125);
+
+        // Layer 3: Near fern hills & mossy thicket
+        const nearOffset = (d * 0.45) % 140;
+        ctx.fillStyle = "#173327";
+        ctx.beginPath();
+        ctx.moveTo(0, playHeight);
+        for (let x = -140; x <= CONFIG.width + 140; x += 70) {
+          const hx = x - nearOffset;
+          ctx.quadraticCurveTo(hx + 35, playHeight - 62, hx + 70, playHeight - 30);
+        }
+        ctx.lineTo(CONFIG.width, playHeight);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      function drawAmbient() {
+        // Falling woodland leaves
+        for (let i = 0; i < ambient.leaves.length; i++) {
+          const leaf = ambient.leaves[i];
+          ctx.save();
+          ctx.translate(leaf.x, leaf.y);
+          ctx.rotate(leaf.angle);
+          ctx.fillStyle = leaf.hue;
+          ctx.globalAlpha = 0.55;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, leaf.size, leaf.size * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Subtle glowing golden fireflies
+        for (let i = 0; i < ambient.fireflies.length; i++) {
+          const f = ambient.fireflies[i];
+          const pulse = reducedMotion ? 0.55 : 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(f.phase * 1.4));
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#ffe58f";
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.radius * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = Math.min(1, pulse + 0.3);
+          ctx.fillStyle = "#fffbe4";
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.radius * 0.9, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function drawStoneShaft(x, y, w, h, seed, hasGoldInlay) {
+        if (h <= 0) return;
+
+        // Weathered limestone gradient
+        const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+        grad.addColorStop(0, "#4c5b52");
+        grad.addColorStop(0.2, "#768779");
+        grad.addColorStop(0.55, "#617265");
+        grad.addColorStop(0.88, "#3e4d44");
+        grad.addColorStop(1, "#2c3831");
+        ctx.fillStyle = grad;
+        ctx.fillRect(x, y, w, h);
+
+        // Recessed architectural flute grooves
+        ctx.fillStyle = "rgba(25, 36, 30, 0.32)";
+        ctx.fillRect(x + 12, y, 5, h);
+        ctx.fillRect(x + w * 0.5 - 2.5, y, 5, h);
+        ctx.fillRect(x + w - 17, y, 5, h);
+
+        // Soft sunlit left rim for readability
+        ctx.fillStyle = "rgba(237, 232, 205, 0.22)";
+        ctx.fillRect(x + 2, y, 4, h);
+
+        // Horizontal weathered masonry seams
+        ctx.strokeStyle = "rgba(26, 36, 30, 0.42)";
+        ctx.lineWidth = 1.5;
+        const seamStep = 44;
+        const firstSeam = Math.ceil(y / seamStep) * seamStep;
+        for (let sy = firstSeam; sy < y + h - 8; sy += seamStep) {
+          ctx.beginPath();
+          ctx.moveTo(x + 2, sy);
+          ctx.lineTo(x + w - 2, sy);
+          ctx.stroke();
+        }
+
+        // Subtle original golden geometric ring/dot inlay
+        if (hasGoldInlay && h > 56) {
+          const midY = y + Math.min(h * 0.5, 62 + (seed % 34));
+          if (midY > y + 18 && midY < y + h - 18) {
+            ctx.save();
+            ctx.strokeStyle = "rgba(240, 201, 110, 0.65)";
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, midY, 6, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.fillStyle = "rgba(240, 201, 110, 0.8)";
+            ctx.beginPath();
+            ctx.arc(x + w * 0.5, midY, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        // Crisp dark outline so pillar edges read clearly against sky and forest
+        ctx.strokeStyle = "#1c2821";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x + 1, y, w - 2, h);
+      }
+
+      function drawStoneCap(x, y, w, h, isTopPillar, vineLength) {
+        const overhang = CONFIG.pillarCapOverhang;
+        const cx = x - overhang;
+        const cw = w + overhang * 2;
+
+        // Carved stone capital block
+        const capGrad = ctx.createLinearGradient(cx, 0, cx + cw, 0);
+        capGrad.addColorStop(0, "#5c6c60");
+        capGrad.addColorStop(0.22, "#8ea08d");
+        capGrad.addColorStop(0.65, "#6c7d6f");
+        capGrad.addColorStop(1, "#39473e");
+
+        ctx.fillStyle = capGrad;
+        ctx.beginPath();
+        ctx.roundRect(cx, y, cw, h, 5);
+        ctx.fill();
+
+        // Warm gold trim line along gap-facing rim for instant visual affordance
+        ctx.fillStyle = "rgba(240, 201, 110, 0.68)";
+        const trimY = isTopPillar ? y + h - 4 : y + 2;
+        ctx.fillRect(cx + 6, trimY, cw - 12, 2);
+
+        // Outline
+        ctx.strokeStyle = "#1c2821";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(cx, y, cw, h, 5);
+        ctx.stroke();
+
+        // Moss cushions draped along the cap
+        ctx.fillStyle = "#4d8a55";
+        const mossY = isTopPillar ? y + h - 5 : y + 1;
+        ctx.beginPath();
+        ctx.arc(cx + 12, mossY, 6, 0, Math.PI * 2);
+        ctx.arc(cx + 23, mossY + (isTopPillar ? 1 : -1), 7.5, 0, Math.PI * 2);
+        ctx.arc(cx + cw - 16, mossY, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#76b86f";
+        ctx.beginPath();
+        ctx.arc(cx + 21, mossY - 1, 4, 0, Math.PI * 2);
+        ctx.arc(cx + cw - 18, mossY - 1, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Small decorative hanging vine on the side (purely visual, kept narrow near pillar edge)
+        ctx.strokeStyle = "#3f7a4a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (isTopPillar) {
+          ctx.moveTo(cx + cw - 12, y + h);
+          ctx.quadraticCurveTo(cx + cw - 6, y + h + vineLength * 0.5, cx + cw - 11, y + h + vineLength);
+        } else {
+          ctx.moveTo(cx + 11, y + h);
+          ctx.quadraticCurveTo(cx + 6, y + h + vineLength * 0.5, cx + 10, y + h + vineLength);
+        }
+        ctx.stroke();
+      }
+
+      function drawPillars() {
+        const groundY = CONFIG.height - CONFIG.groundHeight;
+        const capH = CONFIG.pillarCapHeight;
+
+        for (let i = 0; i < state.pillars.length; i++) {
+          const p = state.pillars[i];
+          const topBottomY = p.gapCenterY - p.gapHeight * 0.5;
+          const bottomTopY = p.gapCenterY + p.gapHeight * 0.5;
+
+          // Top column
+          drawStoneShaft(p.x, -4, p.width, Math.max(0, topBottomY - capH + 4), p.seed, p.hasGoldInlay);
+          drawStoneCap(p.x, topBottomY - capH, p.width, capH, true, p.vineLengthTop);
+
+          // Bottom column
+          drawStoneShaft(
+            p.x,
+            bottomTopY + capH,
+            p.width,
+            Math.max(0, groundY - (bottomTopY + capH)),
+            p.seed + 7,
+            p.hasGoldInlay
+          );
+          drawStoneCap(p.x, bottomTopY, p.width, capH, false, p.vineLengthBottom);
+        }
+      }
+
+      function drawGround() {
+        const y = CONFIG.height - CONFIG.groundHeight;
+        const h = CONFIG.groundHeight;
+
+        // Rich forest soil base
+        const soilGrad = ctx.createLinearGradient(0, y, 0, CONFIG.height);
+        soilGrad.addColorStop(0, "#352c22");
+        soilGrad.addColorStop(0.45, "#262018");
+        soilGrad.addColorStop(1, "#181410");
+        ctx.fillStyle = soilGrad;
+        ctx.fillRect(0, y, CONFIG.width, h);
+
+        // Scrolling mossy cobblestone path border
+        const tileW = 42;
+        const offset = state.groundOffset % tileW;
+
+        ctx.fillStyle = "#3f7d4c";
+        ctx.fillRect(0, y, CONFIG.width, 16);
+        ctx.fillStyle = "#62a663";
+        ctx.fillRect(0, y, CONFIG.width, 6);
+
+        for (let gx = -tileW; gx <= CONFIG.width + tileW; gx += tileW) {
+          const tx = gx - offset;
+
+          // Scalloped moss turf overhangs
+          ctx.fillStyle = "#3f7d4c";
+          ctx.beginPath();
+          ctx.arc(tx + 12, y + 16, 8, 0, Math.PI);
+          ctx.arc(tx + 30, y + 15, 7, 0, Math.PI);
+          ctx.fill();
+
+          // Embedded trail cobblestones
+          ctx.fillStyle = "#524a3e";
+          ctx.beginPath();
+          ctx.roundRect(tx + 4, y + 28, 22, 13, 5);
+          ctx.roundRect(tx + 29, y + 32, 11, 10, 4);
+          ctx.fill();
+
+          ctx.fillStyle = "#685e50";
+          ctx.beginPath();
+          ctx.roundRect(tx + 7, y + 30, 14, 4, 2);
+          ctx.fill();
+
+          // Tiny golden woodland clover blossoms
+          ctx.fillStyle = "#f0c96e";
+          ctx.beginPath();
+          ctx.arc(tx + 19, y + 7, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Top ground border line
+        ctx.fillStyle = "#192b1f";
+        ctx.fillRect(0, y - 1, CONFIG.width, 2.5);
+      }
+
+      function drawCourier() {
+        const c = state.courier;
+        const wingFlap = Math.sin(c.wingPhase);
+        const wingAngle = -0.35 + wingFlap * (0.58 + c.flapBoost * 0.25);
+
+        ctx.save();
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.angle);
+
+        // Soft warm aura glow around the courier for legibility
+        const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 26);
+        glow.addColorStop(0, "rgba(255, 240, 185, 0.24)");
+        glow.addColorStop(1, "rgba(255, 240, 185, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(0, 0, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Back wing
+        ctx.save();
+        ctx.translate(-3, -4);
+        ctx.rotate(wingAngle * 0.7 - 0.35);
+        ctx.fillStyle = "#b9d49d";
+        ctx.strokeStyle = "#233729";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(-5, -5, 11, 5.5, -0.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        // Tail feathers
+        ctx.fillStyle = "#3c724d";
+        ctx.strokeStyle = "#1d2d22";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-12, 2);
+        ctx.lineTo(-22, -3);
+        ctx.lineTo(-19, 3);
+        ctx.lineTo(-22, 8);
+        ctx.lineTo(-11, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Plump cream woodland-bird body
+        ctx.fillStyle = "#fbf2dc";
+        ctx.strokeStyle = "#233428";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, 1, 15.5, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Forest-green hooded courier mantle over back & crown
+        ctx.fillStyle = "#2f6e49";
+        ctx.beginPath();
+        ctx.arc(-1, -1, 14.5, Math.PI * 1.02, Math.PI * 1.94);
+        ctx.quadraticCurveTo(4, 1, -15, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Golden trim on courier cloak
+        ctx.strokeStyle = "#f0c96e";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-14, 1);
+        ctx.quadraticCurveTo(-2, 3, 10, -2);
+        ctx.stroke();
+
+        // Tiny leather courier satchel + golden wax-sealed scroll
+        ctx.save();
+        ctx.translate(-4, 7);
+        ctx.rotate(-0.12);
+        // Satchel strap
+        ctx.strokeStyle = "#6e4728";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-4, -9);
+        ctx.lineTo(2, 0);
+        ctx.stroke();
+        // Rolled parchment scroll peeking out
+        ctx.fillStyle = "#fff6db";
+        ctx.strokeStyle = "#4b341e";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.roundRect(-7, -3, 12, 4.5, 2);
+        ctx.fill();
+        ctx.stroke();
+        // Tiny satchel pouch
+        ctx.fillStyle = "#8a562d";
+        ctx.beginPath();
+        ctx.roundRect(-5, 0, 10, 7.5, 2.5);
+        ctx.fill();
+        ctx.stroke();
+        // Golden clasp dot
+        ctx.fillStyle = "#f5cf72";
+        ctx.beginPath();
+        ctx.arc(0, 3.6, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // Front fluttering leaf-feathered wing
+        ctx.save();
+        ctx.translate(-3, 0);
+        ctx.rotate(wingAngle);
+        ctx.fillStyle = "#e7f1d4";
+        ctx.strokeStyle = "#233428";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(-6, 1, 12, 6, -0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Wing vein accent
+        ctx.strokeStyle = "#7ea670";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, 2);
+        ctx.lineTo(1, 0);
+        ctx.stroke();
+        ctx.restore();
+
+        // Small warm golden beak
+        ctx.fillStyle = "#f2b84b";
+        ctx.strokeStyle = "#2b2416";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(13, -1);
+        ctx.lineTo(20.5, 2);
+        ctx.lineTo(13, 5.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Expressive eye + bright catchlight
+        ctx.fillStyle = "#18241c";
+        ctx.beginPath();
+        ctx.arc(7.5, -2.5, 3.3, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(8.6, -3.6, 1.25, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rosy cheek
+        ctx.fillStyle = "rgba(232, 134, 114, 0.55)";
+        ctx.beginPath();
+        ctx.ellipse(6.5, 3, 3, 1.8, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      function drawParticles() {
+        for (let i = 0; i < state.particles.length; i++) {
+          const p = state.particles[i];
+          const alpha = Math.max(0, p.life / p.maxLife);
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * alpha), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      function render() {
+        ctx.save();
+
+        if (state.shakeTimer > 0 && !reducedMotion) {
+          const mag = (state.shakeTimer / 0.24) * 5;
+          ctx.translate((Math.random() - 0.5) * mag * 2, (Math.random() - 0.5) * mag * 2);
+        }
+
+        drawSky();
+        drawParallaxForest();
+        drawAmbient();
+        drawPillars();
+        drawGround();
+        drawParticles();
+        drawCourier();
+
+        if (state.flashAlpha > 0 && !reducedMotion) {
+          ctx.fillStyle = "rgba(255, 246, 214, " + state.flashAlpha.toFixed(3) + ")";
+          ctx.fillRect(0, 0, CONFIG.width, CONFIG.height);
+        }
+
+        ctx.restore();
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Input Handling                                                     */
+      /* ------------------------------------------------------------------ */
+      function handlePrimaryAction() {
+        audio.unlock();
+
+        if (state.mode === "title") {
+          startGame(true);
+          return;
+        }
+
+        if (state.mode === "playing") {
+          applyFlap();
+          return;
+        }
+
+        if (state.mode === "gameover") {
+          if (performance.now() - state.gameOverTimestamp >= CONFIG.restartLockoutMs) {
+            startGame(true);
+          }
+        }
+      }
+
+      function bindInputs() {
+        // Canvas pointer input covers mouse and touch cleanly without double-firing
+        canvas.addEventListener("pointerdown", function (event) {
+          if (event.button !== undefined && event.button !== 0) return;
+          event.preventDefault();
+          handlePrimaryAction();
+        });
+
+        startBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          startBtn.blur();
+          startGame(true);
+        });
+
+        restartBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          restartBtn.blur();
+          startGame(true);
+        });
+
+        muteBtn.addEventListener("click", function (event) {
+          event.stopPropagation();
+          audio.setMuted(!audio.isMuted());
+          muteBtn.blur();
+        });
+
+        window.addEventListener("keydown", function (event) {
+          if (event.code === "KeyM") {
+            event.preventDefault();
+            audio.setMuted(!audio.isMuted());
+            return;
+          }
+
+          const isFlapKey =
+            event.code === "Space" ||
+            event.code === "ArrowUp" ||
+            event.code === "KeyW";
+
+          if (!isFlapKey) return;
+
+          // Prevent Space and ArrowUp from scrolling the page
+          event.preventDefault();
+          if (event.repeat) return;
+
+          // If a non-game button is focused, keep Space dedicated to flight
+          if (document.activeElement && document.activeElement.tagName === "BUTTON") {
+            document.activeElement.blur();
+          }
+
+          handlePrimaryAction();
+        });
+
+        window.addEventListener("resize", resizeCanvas);
+      }
+
+      /* ------------------------------------------------------------------ */
+      /* Main Animation Loop                                                */
+      /* ------------------------------------------------------------------ */
+      let lastTimestamp = 0;
+
+      function update(dt) {
+        state.elapsed += dt;
+
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        }
+        if (state.flashAlpha > 0) {
+          state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.2);
+        }
+
+        const worldMoves = state.mode === "playing" || (state.mode === "title" && !reducedMotion);
+        if (worldMoves) {
+          const speedFactor = state.mode === "playing" ? 1 : 0.38;
+          const step = CONFIG.pillarSpeed * speedFactor * dt;
+          state.scrollDistance += step;
+          state.groundOffset += step;
+        }
+
+        updateAmbient(dt);
+        updateParticles(dt);
+        updateCourier(dt);
+
+        if (state.mode === "playing") {
+          updatePillars(dt);
+          if (checkCollisions()) {
+            endGame();
+          }
+        }
+      }
+
+      function loop(timestamp) {
+        if (!lastTimestamp) {
+          lastTimestamp = timestamp;
+        }
+        const dt = Math.min(Math.max((timestamp - lastTimestamp) / 1000, 0), 0.05);
+        lastTimestamp = timestamp;
+
+        update(dt);
+        render();
+        window.requestAnimationFrame(loop);
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden) {
+          lastTimestamp = 0;
+        }
+      });
+
+      /* ------------------------------------------------------------------ */
+      /* Boot                                                               */
+      /* ------------------------------------------------------------------ */
+      resizeCanvas();
+      updateMuteUI(audio.isMuted());
+      syncOverlays();
+      bindInputs();
+      window.requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
